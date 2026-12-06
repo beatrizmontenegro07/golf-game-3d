@@ -45,7 +45,6 @@ static void keyboard(unsigned char key, int, int) {
     if (key == 27) exit(0);   // ESC
     camera_keyboard(key);
     lighting_keyboard(key);
-    course_keyboard(key);
     textures_keyboard(key);
     shot_keyboard(key);
 }

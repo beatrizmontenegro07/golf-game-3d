@@ -1,8 +1,21 @@
 // course.cpp - Desenho do campo. Responsável: Beatriz
-// TODO(Beatriz): morro de Bézier, bandeira, árvores, texturas.
+// TODO(Beatriz): árvores, texturas.
 #include "course.h"
 #include "course_layout.h"
 #include <GL/glut.h>
+
+// Morro (superfície de Bézier com 16 pontos de controle)
+static const float HILL_HEIGHT = 1.0f;
+static const int   HILL_GRID = 20;
+static GLfloat hill[4][4][3];
+
+// Medidas da bandeira
+static const float POLE_HEIGHT = 1.5f;
+static const float POLE_RADIUS = 0.02f;
+static const float CLOTH_WIDTH  = 0.5f;
+static const float CLOTH_HEIGHT = 0.3f;
+
+static GLUquadric* quadric = nullptr;   // criado uma vez em course_init
 
 // Caixa de (x1,z1) até (x2,z2) com altura h
 static void drawBox(float x1, float z1, float x2, float z2, float h) {
@@ -24,6 +37,42 @@ static void drawGround() {
     glEnd();
 }
 
+// Cria os 16 pontos de controle
+static void initHill() {
+    for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 4; j++) {
+            bool center = (i == 1 || i == 2) && (j == 1 || j == 2);
+            hill[i][j][0] = HILL_MIN_X + j * (HILL_MAX_X - HILL_MIN_X) / 3;
+            hill[i][j][1] = center ? HILL_HEIGHT : 0.0f;
+            hill[i][j][2] = HILL_MAX_Z - i * (HILL_MAX_Z - HILL_MIN_Z) / 3;
+        }
+    }
+}
+
+static void drawHill() {
+    glMap2f(GL_MAP2_VERTEX_3, 0, 1, 3, 4, 0, 1, 12, 4, &hill[0][0][0]);
+    glEnable(GL_MAP2_VERTEX_3);
+    glEnable(GL_AUTO_NORMAL); 
+
+    glMapGrid2f(HILL_GRID, 0, 1, HILL_GRID, 0, 1);
+    glColor3f(0.2f, 0.6f, 0.2f);
+    glEvalMesh2(GL_FILL, 0, HILL_GRID, 0, HILL_GRID);
+
+    glDisable(GL_AUTO_NORMAL);
+    glDisable(GL_MAP2_VERTEX_3);
+}
+
+// Polinômios de Bernstein de grau 3
+static float bernstein(int k, float t) {
+    float s = 1 - t;
+    switch (k) {
+        case 0:  return s * s * s;
+        case 1:  return 3 * t * s * s;
+        case 2:  return 3 * t * t * s;
+        default: return t * t * t;
+    }
+}
+
 static void drawWalls() {
     float t = 0.3f;  // espessura
     glColor3f(0.55f, 0.35f, 0.2f);
@@ -36,29 +85,71 @@ static void drawWalls() {
 static void drawHole() {
     glPushMatrix();
     glTranslatef(HOLE_POS.x, 0.005f, HOLE_POS.z);  // um pouco acima do chão
-    glRotatef(-90, 1, 0, 0);                       // gluDisk é desenhado no plano XY
+    glRotatef(-90, 1, 0, 0);                       
     glColor3f(0.05f, 0.05f, 0.05f);
-    GLUquadric* q = gluNewQuadric();
-    gluDisk(q, 0, HOLE_RADIUS, 24, 1);
-    gluDeleteQuadric(q);
+    gluDisk(quadric, 0, HOLE_RADIUS, 24, 1);
+    glPopMatrix();
+}
+
+// Pano da bandeira
+static void drawCloth() {
+    glColor3f(0.9f, 0.1f, 0.1f);
+    glNormal3f(0, 0, 1);
+    glBegin(GL_QUADS);
+    glVertex3f(0, 0, 0);
+    glVertex3f(0, -CLOTH_HEIGHT, 0);
+    glVertex3f(CLOTH_WIDTH, -CLOTH_HEIGHT, 0);
+    glVertex3f(CLOTH_WIDTH, 0, 0);
+    glEnd();
+}
+
+// Bandeira 
+static void drawFlag() {
+    glPushMatrix();
+    glTranslatef(HOLE_POS.x, HOLE_POS.y, HOLE_POS.z);   // translate até o buraco
+
+    // desenha o mastro 
+    glPushMatrix();
+    glRotatef(-90, 1, 0, 0);
+    glColor3f(0.95f, 0.95f, 0.95f);
+    gluCylinder(quadric, POLE_RADIUS, POLE_RADIUS, POLE_HEIGHT, 12, 1);
+    glPopMatrix();
+
+    // bandeira
+    glPushMatrix();
+    glTranslatef(0, POLE_HEIGHT, 0); //move pro topo do mastro
+    drawCloth();
+    glPopMatrix();
+
     glPopMatrix();
 }
 
 void course_init() {
+    quadric = gluNewQuadric();
+    initHill();
 }
 
 void course_draw() {
     drawGround();
+    drawHill();
     drawWalls();
     drawHole();
+    drawFlag();
     glColor3f(1, 1, 1);
 }
 
+// Altura do terreno em (x, z) usada pela física da bola
 float course_heightAt(float x, float z) {
-    (void)x; (void)z;
-    return 0.0f;   // TODO(Beatriz): altura do morro de Bézier
-}
 
-void course_keyboard(unsigned char key) {
-    (void)key;
+    if (x < HILL_MIN_X || x > HILL_MAX_X || z < HILL_MIN_Z || z > HILL_MAX_Z)
+        return 0.0f;   // bola ta no chão plano
+
+    float u = (x - HILL_MIN_X) / (HILL_MAX_X - HILL_MIN_X);
+    float v = (HILL_MAX_Z - z) / (HILL_MAX_Z - HILL_MIN_Z);
+
+    float h = 0;
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++)
+            h += bernstein(i, v) * bernstein(j, u) * hill[i][j][1];
+    return h;
 }
