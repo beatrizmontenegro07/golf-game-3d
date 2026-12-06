@@ -7,6 +7,7 @@
 #include "camera.h"
 #include "lighting.h"
 #include "course.h"
+#include "scenery.h"
 #include "texture.h"
 #include "ball.h"
 #include "shot.h"
@@ -17,13 +18,14 @@
 static int winW = 1024;
 static int winH = 720;
 
-// Ordem de desenho: câmera -> luzes -> campo -> bola -> taco -> prévia -> HUD
+// Ordem de desenho: câmera -> luzes -> paisagem -> campo -> bola -> taco -> prévia -> HUD
 static void display() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     camera_setup(winW, winH, ball_getPos(), shot_getAimYaw());
     lighting_setPositions();
 
+    scenery_draw();
     course_draw();
     ball_draw();
     club_draw();
@@ -77,6 +79,7 @@ int main(int argc, char** argv) {
     textures_init();
     lighting_init();
     course_init();
+    scenery_init();
     ball_init();
 
     glutDisplayFunc(display);
