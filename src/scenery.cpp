@@ -73,12 +73,40 @@ static void drawTree(float x, float z, float scale) {
     glPopMatrix();
 }
 
-// TODO(Beatriz): pedras
-//   - glutSolidDodecahedron/glutSolidIcosahedron cinza, achatadas com glScalef
-//     e giradas com glRotatef; GL_FLAT
-//   - vetor fixo de posições fora das muretas
+// Pedras
 
-// TODO(Beatriz) [opcional]: céu em degradê (quad de tela inteira, depth test desligado)
+struct Rock {
+    float x, z;          // posição no chão
+    float sx, sy, sz;    // tamanho em cada eixo 
+    float angle;         // rotação em torno de Y
+    float gray;          // tom de cinza
+};
+
+// Posições fixas, fora das muretas e sem encostar nas árvores
+static const Rock ROCKS[] = {
+    {-9.5f, -15.0f,  1.2f, 0.6f, 0.9f,  20.0f, 0.55f},
+    {10.5f, -12.0f,  2.5f, 1.8f, 2.1f,  70.0f, 0.60f},
+    {-7.5f,   1.0f,  0.8f, 0.4f, 0.7f,  45.0f, 0.50f},
+    {8.0f, -20.0f,  1.0f, 0.5f, 0.8f, 110.0f, 0.65f},
+    {12.0f,   5.0f,  1.8f, 0.9f, 1.3f,  10.0f, 0.55f},
+    {-11.0f, -25.0f,  2.0f, 1.0f, 1.5f,  60.0f, 0.60f},
+    {2.5f, -21.5f,  0.9f, 0.4f, 0.6f,  80.0f, 0.50f},
+};
+
+static const int NUM_ROCKS = sizeof(ROCKS) / sizeof(ROCKS[0]);
+
+// Pedra
+static void drawRock(const Rock& r) {
+    glPushMatrix();
+    glTranslatef(r.x, 0, r.z);
+    glRotatef(r.angle, 0, 1, 0);
+    glScalef(r.sx, r.sy, r.sz);
+    glColor3f(r.gray, r.gray, r.gray);
+
+    glScalef(0.58f, 0.58f, 0.58f);
+    glutSolidDodecahedron();
+    glPopMatrix();
+}
 
 void scenery_init() {
     quadric = gluNewQuadric();
@@ -93,6 +121,9 @@ void scenery_draw() {
 
     for (int i = 0; i < NUM_TREES; i++)
         drawTree(TREES[i].x, TREES[i].z, TREES[i].scale);
+
+    for (int i = 0; i < NUM_ROCKS; i++)
+        drawRock(ROCKS[i]);
 
     glPopAttrib();
     glColor3f(1, 1, 1);
