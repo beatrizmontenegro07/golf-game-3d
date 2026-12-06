@@ -5,6 +5,7 @@
 
 #include "common.h"
 #include "camera.h"
+#include "flyover.h"
 #include "lighting.h"
 #include "course.h"
 #include "scenery.h"
@@ -29,7 +30,7 @@ static void display() {
     course_draw();
     ball_draw();
     club_draw();
-    if (game_getState() == STATE_AIMING)
+    if (game_getState() == STATE_AIMING && !flyover_isActive())
         shot_drawPreview();
 
     hud_draw(winW, winH);
@@ -45,6 +46,8 @@ static void reshape(int w, int h) {
 
 static void keyboard(unsigned char key, int, int) {
     if (key == 27) exit(0);   // ESC
+    flyover_keyboard(key, ball_getPos());
+    if (flyover_isActive()) return;   // durante o sobrevoo, as teclas do jogo ficam desligadas
     camera_keyboard(key);
     lighting_keyboard(key);
     textures_keyboard(key);
@@ -52,15 +55,20 @@ static void keyboard(unsigned char key, int, int) {
 }
 
 static void special(int key, int, int) {
+    if (flyover_isActive()) return;
     shot_special(key);
 }
 
 // Atualiza o jogo a cada TIMER_MS
 static void timer(int) {
-    shot_update(DT);
-    ball_update(DT);
-    club_update(DT);
-    game_update(DT);
+    if (flyover_isActive()) {
+        flyover_update(DT);   // jogo pausado 
+    } else {
+        shot_update(DT);
+        ball_update(DT);
+        club_update(DT);
+        game_update(DT);
+    }
 
     glutPostRedisplay();
     glutTimerFunc(TIMER_MS, timer, 0);
@@ -81,6 +89,7 @@ int main(int argc, char** argv) {
     course_init();
     scenery_init();
     ball_init();
+    flyover_start(ball_getPos());  
 
     glutDisplayFunc(display);
     glutReshapeFunc(reshape);

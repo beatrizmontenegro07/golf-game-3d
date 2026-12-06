@@ -1,12 +1,5 @@
 // course_layout.h - Posições e medidas fixas do campo.
-// ARQUIVO COMPARTILHADO: a Beatriz usa para desenhar, o Luiz para a física.
-//
-//   z = -20  +-----------+
-//            |     O     |  buraco (green plano)
-//            |  ~morro~  |  superfície de Bézier
-//            |     T     |  tee
-//   z =   4  +-----------+
-//         x = -6       x = 6
+
 #ifndef COURSE_LAYOUT_H
 #define COURSE_LAYOUT_H
 

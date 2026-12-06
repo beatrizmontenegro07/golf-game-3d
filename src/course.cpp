@@ -5,9 +5,9 @@
 #include "course_layout.h"
 #include "lighting.h"
 #include <GL/glut.h>
+#include <cmath>
 
 // Morro (superfície de Bézier com 16 pontos de controle)
-static const float HILL_HEIGHT = 1.0f;
 static const int   HILL_GRID = 20;
 static GLfloat hill[4][4][3];
 
@@ -18,6 +18,14 @@ static const float CLOTH_WIDTH  = 0.5f;
 static const float CLOTH_HEIGHT = 0.3f;
 
 static GLUquadric* quadric = nullptr;   // criado uma vez em course_init
+
+// constantes para obstaculos e tuneis de um nivel
+static const int   MAX_OBSTACLES      = 64;
+static const float TUNNEL_WALL_THICK  = 0.1f; // espessura das paredes 
+static const float TUNNEL_WALL_HEIGHT = 0.2f;   // altura
+static int level = 0; // índice do nível atual
+static Obstacle obstacles[MAX_OBSTACLES]; // lista de obstaculos no nivel atual
+static int numObstacles = 0;
 
 // Caixa de (x1,z1) até (x2,z2) com altura h
 static void drawBox(float x1, float z1, float x2, float z2, float h) {
@@ -46,12 +54,12 @@ static void drawGround() {
 }
 
 // Cria os 16 pontos de controle
-static void initHill() {
+static void initHill(float height) {
     for (int i = 0; i < 4; i++) {
         for (int j = 0; j < 4; j++) {
             bool center = (i == 1 || i == 2) && (j == 1 || j == 2);
             hill[i][j][0] = HILL_MIN_X + j * (HILL_MAX_X - HILL_MIN_X) / 3;
-            hill[i][j][1] = center ? HILL_HEIGHT : 0.0f;
+            hill[i][j][1] = center ? height : 0.0f;
             hill[i][j][2] = HILL_MAX_Z - i * (HILL_MAX_Z - HILL_MIN_Z) / 3;
         }
     }
@@ -134,15 +142,71 @@ static void drawFlag() {
     glPopMatrix();
 }
 
+// Adiciona um obstáculo
+static void addObstacle(Obstacle o) {
+    if (numObstacles < MAX_OBSTACLES)
+        obstacles[numObstacles++] = o;
+}
+
+// monta a lista de colisão e ajusta o morro com base no nivel
+static void loadLevel(int i) {
+    level = i;
+    const Level& lv = levels_get(i);
+
+    numObstacles = 0;
+    for (int k = 0; k < lv.numObstacles; k++)
+        addObstacle(lv.obstacles[k]);
+
+    // Cada túnel vira duas paredes finas, uma de cada lado, centradas no raio
+    for (int k = 0; k < lv.numTunnels; k++) {
+        const Tunnel& t = lv.tunnels[k];
+        float zMin = fmin(t.z1, t.z2), zMax = fmax(t.z1, t.z2);
+        float half = TUNNEL_WALL_THICK / 2;
+        addObstacle({ t.x - t.radius - half, zMin, t.x - t.radius + half, zMax, TUNNEL_WALL_HEIGHT });
+        addObstacle({ t.x + t.radius - half, zMin, t.x + t.radius + half, zMax, TUNNEL_WALL_HEIGHT });
+    }
+
+    initHill(lv.hillHeight); 
+}
+
+// desenha os obstaculos
+static void drawObstacles() {
+    glColor3f(0.75f, 0.5f, 0.25f);  
+    for (int i = 0; i < numObstacles; i++) {
+        const Obstacle& o = obstacles[i];
+        drawBox(o.minX, o.minZ, o.maxX, o.maxZ, o.height);
+    }
+}
+
+// desenha o tunel
+static void drawTunnel(const Tunnel& t) {
+    const int SEGMENTS = 16;
+    glColor3f(0.85f, 0.55f, 0.2f);
+    glBegin(GL_QUAD_STRIP);
+    for (int i = 0; i <= SEGMENTS; i++) {
+        float a = PI * i / SEGMENTS;   // de 0 a 180 graus
+        float x = t.x + t.radius * cos(a);
+        float y = t.radius * sin(a);
+        glNormal3f(cos(a), sin(a), 0);   // normal aponta para fora do cilindro
+        glVertex3f(x, y, t.z1);
+        glVertex3f(x, y, t.z2);
+    }
+    glEnd();
+}
+
 void course_init() {
     quadric = gluNewQuadric();
-    initHill();
+    loadLevel(0);
 }
 
 void course_draw() {
     drawGround();
     drawHill();
     drawWalls();
+    drawObstacles();
+    const Level& lv = levels_get(level);
+    for (int i = 0; i < lv.numTunnels; i++)
+        drawTunnel(lv.tunnels[i]);
     drawHole();
     drawFlag();
     glColor3f(1, 1, 1);
@@ -163,3 +227,15 @@ float course_heightAt(float x, float z) {
             h += bernstein(i, v) * bernstein(j, u) * hill[i][j][1];
     return h;
 }
+
+int course_getLevel()   { return level; }
+int course_numLevels()  { return levels_count(); }
+
+bool course_nextLevel() {
+    if (level + 1 >= levels_count()) return false;   // já era o último
+    loadLevel(level + 1);
+    return true;
+}
+
+int course_numObstacles() { return numObstacles; }
+Obstacle course_getObstacle(int i) { return obstacles[i]; }
