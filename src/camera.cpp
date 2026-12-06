@@ -1,8 +1,7 @@
 // camera.cpp - Projeção e câmera (Aula 02). Responsável: Beatriz
-
-// TODO(Beatriz): sobrevoo em spline.
 #include "camera.h"
 #include "course_layout.h"
+#include "flyover.h"
 #include <GL/glut.h>
 #include <cmath>
 
@@ -47,8 +46,24 @@ static void topCamera(int winW, int winH) {
               0.0, 0.0, -1.0);   // vup = -Z: o buraco fica no topo da tela
 }
 
+// Sobrevoo no campo
+static void flyoverCamera(int winW, int winH, Vec3 target) {
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    gluPerspective(60.0, (double)winW / winH, 0.1, 200.0);
+
+    Vec3 eye = flyover_getEye();
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+    gluLookAt(eye.x, eye.y, eye.z,// lookfrom: ponto da curva
+              target.x, target.y, target.z, // lookat: a bola
+              0.0, 1.0, 0.0);
+}
+
 void camera_setup(int winW, int winH, Vec3 target, float aimYaw) {
-    if (topView)
+    if (flyover_isActive())
+        flyoverCamera(winW, winH, target);
+    else if (topView)
         topCamera(winW, winH);
     else
         mainCamera(winW, winH, target, aimYaw);

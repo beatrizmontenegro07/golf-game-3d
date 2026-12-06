@@ -7,6 +7,7 @@ static int strokes = 0;
 
 void game_update(float dt) {
     (void)dt;
+    // TODO(Luiz): troca de nível quando a bola cair no buraco
 }
 
 GameState game_getState()            { return state; }
