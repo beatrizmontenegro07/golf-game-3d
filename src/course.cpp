@@ -1,7 +1,9 @@
 // course.cpp - Desenho do campo. Responsável: Beatriz
-// TODO(Beatriz): árvores, texturas.
+// TODO(Beatriz): texturas.
+
 #include "course.h"
 #include "course_layout.h"
+#include "lighting.h"
 #include <GL/glut.h>
 
 // Morro (superfície de Bézier com 16 pontos de controle)
@@ -26,14 +28,20 @@ static void drawBox(float x1, float z1, float x2, float z2, float h) {
     glPopMatrix();
 }
 
+static const float GROUND_CELL = 0.5f;
+
 static void drawGround() {
     glColor3f(0.2f, 0.6f, 0.2f);
     glNormal3f(0, 1, 0);
     glBegin(GL_QUADS);
-    glVertex3f(COURSE_MIN_X, 0, COURSE_MAX_Z);
-    glVertex3f(COURSE_MAX_X, 0, COURSE_MAX_Z);
-    glVertex3f(COURSE_MAX_X, 0, COURSE_MIN_Z);
-    glVertex3f(COURSE_MIN_X, 0, COURSE_MIN_Z);
+    for (float x = COURSE_MIN_X; x < COURSE_MAX_X; x += GROUND_CELL) {
+        for (float z = COURSE_MIN_Z; z < COURSE_MAX_Z; z += GROUND_CELL) {
+            glVertex3f(x,               0, z + GROUND_CELL);
+            glVertex3f(x + GROUND_CELL, 0, z + GROUND_CELL);
+            glVertex3f(x + GROUND_CELL, 0, z);
+            glVertex3f(x,               0, z);
+        }
+    }
     glEnd();
 }
 
@@ -112,7 +120,9 @@ static void drawFlag() {
     glPushMatrix();
     glRotatef(-90, 1, 0, 0);
     glColor3f(0.95f, 0.95f, 0.95f);
+    lighting_setShiny(true);  
     gluCylinder(quadric, POLE_RADIUS, POLE_RADIUS, POLE_HEIGHT, 12, 1);
+    lighting_setShiny(false);
     glPopMatrix();
 
     // bandeira
