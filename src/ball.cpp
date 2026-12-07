@@ -39,6 +39,7 @@ void ball_init() {
     rolling = false;
     shotStart = pos;
     outOfBounds = false;
+    inHole = false;
 }
 
 void ball_launch(Vec3 v) {
@@ -50,6 +51,7 @@ void ball_launch(Vec3 v) {
     }
     shotStart = pos;
     outOfBounds = false;
+    inHole = false;
     vel = v;
     moving = true;
     rolling = (v.y <= 0.1f); //verifica se ele nao esta com valor relativo a altura da bola
