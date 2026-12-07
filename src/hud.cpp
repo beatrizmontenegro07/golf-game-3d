@@ -11,7 +11,6 @@
 #include "shot.h"
 #include "course.h"
 #include "course_layout.h"
-#include "texture.h"
 #include "flyover.h"
 #include <GL/glut.h>
 #include <cstdio>
@@ -94,16 +93,12 @@ void hud_draw(int winW, int winH) {
              shot_getAimYaw(), shot_getElevation());
     drawText(20, winH - 55, buf, font, 1, 1, 1);
 
-    snprintf(buf, sizeof buf, "Textura: %s / %s",
-             textures_getFilterName(), textures_getEnvName());
-    drawText(20, winH - 78, buf, small, 0.9f, 0.9f, 0.9f);
-
     // 4b) Barra de força (canto inferior esquerdo)
     drawText(20, 50, "Forca", font, 1, 1, 1);
     drawPowerBar(20, 20, 300, 22, shot_getPower());
 
     // 4c) Ajuda (canto inferior direito)
-    const char* help = "Setas: mira/elevacao   ESPACO: tacada   R: reiniciar   T/M: textura";
+    const char* help = "Setas: mira/elevacao   ESPACO: tacada   R: reiniciar   C: camera   N: noite";
     drawText(winW - textWidth(help, small) - 20, 25, help, small, 0.9f, 0.9f, 0.9f);
 
     // 4d) Mensagens centrais, da mais importante para a menos importante

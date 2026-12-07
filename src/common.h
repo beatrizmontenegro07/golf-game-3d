@@ -8,10 +8,9 @@
 //   - Toda função *_draw() usa glPushMatrix/glPopMatrix e volta a cor para branco.
 //
 // Teclas de cada integrante:
-//   Beatriz: C câmera | V sobrevoo | 1 2 luzes | N noite | G flat/smooth
-//            Z depth test | O polygon offset | X wireframe | E edição do morro
-//   Luiz:    setas mira | ESPAÇO tacada | R reiniciar | T filtro | M modo textura
-//            [ ] densidade da prévia
+//   Beatriz: C câmera | V sobrevoo | 1 luzes | N noite 
+//   Luiz:    setas mira | ESPAÇO tacada | R reiniciar
+
 #ifndef COMMON_H
 #define COMMON_H
 

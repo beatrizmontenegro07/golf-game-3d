@@ -50,7 +50,6 @@ static void keyboard(unsigned char key, int, int) {
     if (flyover_isActive()) return;   // durante o sobrevoo, as teclas do jogo ficam desligadas
     camera_keyboard(key);
     lighting_keyboard(key);
-    textures_keyboard(key);
     shot_keyboard(key);
 }
 

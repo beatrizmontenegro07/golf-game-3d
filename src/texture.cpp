@@ -5,9 +5,7 @@
 //   TEX_FLAG:  vermelho com borda branca          -> GL_CLAMP_TO_EDGE (uma cópia só)
 //   TEX_BALL:  branco com "covinhas" cinzas       -> GL_REPEAT (costura do gluSphere)
 //
-// Teclas:
-//   T: troca o filtro de minificação (NEAREST -> LINEAR -> LINEAR_MIPMAP_LINEAR)
-//   M: troca o modo de ambiente (GL_MODULATE <-> GL_REPLACE)
+// Modo de ambiente fixo em GL_MODULATE
 #include "texture.h"
 #include <GL/glu.h>
 #include <cstdlib>
@@ -18,11 +16,6 @@ static const int TEX_SIZE = 64;
 
 static GLuint textures[TEX_COUNT] = { 0 };
 
-// Filtros que a tecla T alterna
-static const GLint MIN_FILTERS[]  = { GL_NEAREST, GL_LINEAR, GL_LINEAR_MIPMAP_LINEAR };
-static const char* FILTER_NAMES[] = { "GL_NEAREST", "GL_LINEAR", "GL_LINEAR_MIPMAP_LINEAR" };
-static int  filterIdx = 2;       // começa no melhor (mipmap)
-static bool modulate  = true;    // GL_MODULATE
 
 struct RGB { GLubyte r, g, b; };
 
@@ -54,7 +47,7 @@ static GLuint upload(const RGB* pixels, GLint wrap) {
     // MAG: textura AMPLIADA (perto da câmera). Mipmap não se aplica aqui.
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     // MIN: textura REDUZIDA (longe/inclinada). É aqui que o mipmap ajuda.
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, MIN_FILTERS[filterIdx]);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
 
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);   // linhas sem preenchimento entre si
 
@@ -68,7 +61,6 @@ static GLuint upload(const RGB* pixels, GLint wrap) {
 // ---------- Geradores de imagem (cada pixel: img[y * TEX_SIZE + x]) ----------
 
 // Grama: 8 listras alternando claro/escuro + ruído aleatório por pixel.
-// As listras finas e regulares tornam o aliasing do GL_NEAREST bem visível (tecla T).
 static void makeGrass(RGB* img) {
     for (int y = 0; y < TEX_SIZE; y++) {
         for (int x = 0; x < TEX_SIZE; x++) {
@@ -102,12 +94,6 @@ static void makeBall(RGB* img) {
     }
 }
 
-// Modo de ambiente: estado da UNIDADE de textura (global), não do objeto.
-// Vale para qualquer textura desenhada depois.
-static void applyEnvMode() {
-    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, modulate ? GL_MODULATE : GL_REPLACE);
-}
-
 // ---------- Interface pública ----------
 
 void textures_init() {
@@ -119,7 +105,8 @@ void textures_init() {
     makeFlag(img);  textures[TEX_FLAG]  = upload(img, GL_CLAMP_TO_EDGE);
     makeBall(img);  textures[TEX_BALL]  = upload(img, GL_REPEAT);
 
-    applyEnvMode();
+    // Modo de ambiente: estado da UNIDADE de textura (global), não do objeto
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
     printf("Texturas: grama=%u bandeira=%u bola=%u  erro GL=0x%x\n",
         textures[TEX_GRASS], textures[TEX_FLAG], textures[TEX_BALL], glGetError());
 }
@@ -128,23 +115,3 @@ GLuint textures_get(TexId id) {
     return textures[id];
 }
 
-void textures_keyboard(unsigned char key) {
-    if (key == 't' || key == 'T') {
-        filterIdx = (filterIdx + 1) % 3;
-        for (int i = 0; i < TEX_COUNT; i++) {        // o filtro é por OBJETO: atualiza um a um
-            glBindTexture(GL_TEXTURE_2D, textures[i]);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, MIN_FILTERS[filterIdx]);
-        }
-        glBindTexture(GL_TEXTURE_2D, 0);
-        printf("Filtro: %s\n", FILTER_NAMES[filterIdx]);
-    }
-    if (key == 'm' || key == 'M') {
-        modulate = !modulate;
-        applyEnvMode();
-        printf("Ambiente: %s\n", textures_getEnvName());
-    }
-}
-
-// Para o HUD mostrar o estado atual
-const char* textures_getFilterName() { return FILTER_NAMES[filterIdx]; }
-const char* textures_getEnvName()    { return modulate ? "GL_MODULATE" : "GL_REPLACE"; }
