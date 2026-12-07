@@ -25,6 +25,7 @@ static const float MIN_BOUNCE_SPEED = 1.0f;   // m/s: abaixo disso para de quica
 static const float WALL_RESTITUTION = 0.7f;   // quique nas muretas
 static const float ROLL_DECEL       = 1.2f;   // aceleracao do do atrito: F = u*m*g u = 0.12 (Grama) -> a = 0.12 * 9.8 -> 1.2 m/s2
 static const float STOP_SPEED       = 0.05f;  // m/s: abaixo disso a bola para
+static const float SLOPE_EPS = 0.05f;   // passo da diferença finita (m)
 
 void ball_init() {
     pos = TEE_POS;
@@ -50,7 +51,19 @@ void ball_launch(Vec3 v) {
     rolling = (v.y <= 0.1f); //verifica se ele nao esta com valor relativo a altura da bola
 }
 
+// Inclinação do terreno por diferença finita central
+static void slopeAt(float x, float z, float* dhdx, float* dhdz) {
+    *dhdx = (course_heightAt(x + SLOPE_EPS, z) - course_heightAt(x - SLOPE_EPS, z)) / (2 * SLOPE_EPS);
+    *dhdz = (course_heightAt(x, z + SLOPE_EPS) - course_heightAt(x, z - SLOPE_EPS)) / (2 * SLOPE_EPS);
+}
 
+// Normal unitária do terreno: (-dh/dx, 1, -dh/dz) / comprimento
+static Vec3 groundNormal(float x, float z) {
+    float dhdx, dhdz;
+    slopeAt(x, z, &dhdx, &dhdz);
+    float len = sqrtf(dhdx * dhdx + 1.0f + dhdz * dhdz);
+    return { -dhdx / len, 1.0f / len, -dhdz / len };
+}
 
 static void stepAir(float dt) {
     vel.y -= GRAVITY * dt;               // v = v + a·dt   (a = (0, -g, 0))
@@ -63,35 +76,56 @@ static void stepAir(float dt) {
         return;                          // base acima do chão: segue voando
 
     // Tocou o chão
-    pos.y = h + BALL_RADIUS;             // desfaz a penetração
-    if (vel.y >= 0) return;              // já está subindo: nada a fazer
+    pos.y = h + BALL_RADIUS;                       // desfaz a penetração
+    Vec3 n = groundNormal(pos.x, pos.z);
 
-    if (-vel.y < MIN_BOUNCE_SPEED) {     // impacto fraco: começa a rolar
+    float vn = vel.x * n.x + vel.y * n.y + vel.z * n.z;   // componente contra o chão
+    if (vn >= 0) return;                           // já está se afastando do chão
+
+    // Decompõe: v = vn·n (normal) + vt (tangencial)
+    float vtx = vel.x - vn * n.x;
+    float vty = vel.y - vn * n.y;
+    float vtz = vel.z - vn * n.z;
+
+    if (-vn < MIN_BOUNCE_SPEED) {                  // impacto fraco: passa a rolar
         rolling = true;
-        vel.y = 0;
-    } else {                             // impacto forte: quica
-        vel.y = -vel.y * RESTITUTION;
-        vel.x *= BOUNCE_FRICTION;
-        vel.z *= BOUNCE_FRICTION;
+        vel = { vtx, 0.0f, vtz };                  // fica só com o deslizamento
+    } else {                                       // quica: inverte a normal com perda
+        vel.x = vtx * BOUNCE_FRICTION - vn * RESTITUTION * n.x;
+        vel.y = vty * BOUNCE_FRICTION - vn * RESTITUTION * n.y;
+        vel.z = vtz * BOUNCE_FRICTION - vn * RESTITUTION * n.z;
     }
 }
 
 static void stepRoll(float dt) {
-    float speed = sqrtf(vel.x * vel.x + vel.z * vel.z);   // módulo da velocidade horizontal
-    if (speed < STOP_SPEED) {                              // devagar o bastante: para
+    // Aceleração da rampa: a = -g · gradiente(h)
+    float dhdx, dhdz;
+    slopeAt(pos.x, pos.z, &dhdx, &dhdz);
+    float ax = -GRAVITY * dhdx;
+    float az = -GRAVITY * dhdz;
+
+    // Para só se estiver devagar E a rampa não vencer o atrito (atrito estático)
+    float speed = sqrtf(vel.x * vel.x + vel.z * vel.z);
+    if (speed < STOP_SPEED && sqrtf(ax * ax + az * az) <= ROLL_DECEL) {
         vel = { 0, 0, 0 };
         moving = false;
         return;
     }
 
-    // Atrito: reduz o MÓDULO, mantendo a direção
-    float newSpeed = fmaxf(0.0f, speed - ROLL_DECEL * dt);
-    vel.x *= newSpeed / speed;
-    vel.z *= newSpeed / speed;
+    vel.x += ax * dt;                              // a rampa acelera/freia
+    vel.z += az * dt;
+
+    // Atrito: reduz o MÓDULO, mantendo a direção (igual a antes)
+    speed = sqrtf(vel.x * vel.x + vel.z * vel.z);
+    if (speed > 0) {
+        float newSpeed = fmaxf(0.0f, speed - ROLL_DECEL * dt);
+        vel.x *= newSpeed / speed;
+        vel.z *= newSpeed / speed;
+    }
 
     pos.x += vel.x * dt;
     pos.z += vel.z * dt;
-    pos.y = course_heightAt(pos.x, pos.z) + BALL_RADIUS;  // gruda no chão
+    pos.y = course_heightAt(pos.x, pos.z) + BALL_RADIUS;   // gruda no chão
 }
 
 // Bola passou por cima da mureta: volta para onde a tacada foi dada
