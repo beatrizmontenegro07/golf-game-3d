@@ -248,7 +248,15 @@ static bool checkHole() {
 
     float speed = sqrtf(vel.x * vel.x + vel.z * vel.z);
     bool  low   = pos.y - BALL_RADIUS <= course_heightAt(pos.x, pos.z) + 0.05f;
-    if (!low || speed > HOLE_MAX_SPEED) return false;                  // voando ou rápida
+    if (!low || vel.y > 0) return false;                              // voando ou subindo
+
+    if (speed > HOLE_MAX_SPEED) {           // rápida: bate na borda e pula (pode cair na volta)
+        vel.x *= 0.5f;
+        vel.z *= 0.5f;
+        vel.y  = speed * 0.3f;
+        rolling = false;
+        return false;
+    }
 
     inHole  = true;
     moving  = false;
