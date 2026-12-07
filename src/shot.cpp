@@ -29,7 +29,7 @@ static float powerDir  = 1.0f;           // +1 subindo, -1 descendo
 // Só dá para mirar e bater com a bola parada.
 // (Etapa 5: também exigir game_getState() == STATE_AIMING)
 static bool canShoot() {
-    return !ball_isMoving();
+    return game_getState() == STATE_AIMING && !ball_isMoving();
 }
 
 // (força, mira, elevação) -> vetor velocidade, por coordenadas esféricas
@@ -48,7 +48,8 @@ static void fire() {
     ball_launch(v);
     game_addStroke();
     phase = PHASE_IDLE;
-    // Etapa 5: game_setState(STATE_BALL_MOVING)   |   Etapa 7: club_release()
+    game_setState(STATE_BALL_MOVING);
+
 }
 
 void shot_update(float dt) {
@@ -76,9 +77,9 @@ void shot_keyboard(unsigned char key) {
                 fire();
             }
             break;
-        case 'r': case 'R':                      // Etapa 5: game_restartHole()
+        case 'r': case 'R':
             phase = PHASE_IDLE;
-            ball_init();
+            game_restartHole();      // zera tacadas e põe a bola no tee
             break;
     }
 }
