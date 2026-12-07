@@ -11,5 +11,6 @@ void ball_draw();
 Vec3 ball_getPos();
 bool ball_isMoving();
 bool ball_isInHole();
+bool ball_wasOutOfBounds();     // a última tacada saiu do campo (para penalidade e HUD)
 
 #endif
