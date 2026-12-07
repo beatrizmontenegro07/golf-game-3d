@@ -4,6 +4,7 @@
 #include "course.h"
 #include "course_layout.h"
 #include "lighting.h"
+#include "texture.h"
 #include <GL/glut.h>
 #include <cmath>
 
@@ -39,18 +40,24 @@ static void drawBox(float x1, float z1, float x2, float z2, float h) {
 static const float GROUND_CELL = 0.5f;
 
 static void drawGround() {
-    glColor3f(0.2f, 0.6f, 0.2f);
+    GLuint tex = textures_get(TEX_GRASS);
+    if (tex) { glEnable(GL_TEXTURE_2D); glBindTexture(GL_TEXTURE_2D, tex); }
+
+    glColor3f(1, 1, 1);                 // era verde; a cor agora vem da textura
     glNormal3f(0, 1, 0);
     glBegin(GL_QUADS);
     for (float x = COURSE_MIN_X; x < COURSE_MAX_X; x += GROUND_CELL) {
         for (float z = COURSE_MIN_Z; z < COURSE_MAX_Z; z += GROUND_CELL) {
-            glVertex3f(x,               0, z + GROUND_CELL);
-            glVertex3f(x + GROUND_CELL, 0, z + GROUND_CELL);
-            glVertex3f(x + GROUND_CELL, 0, z);
-            glVertex3f(x,               0, z);
+            // 1 cópia da textura a cada 2 m: (s,t) = (x/2, z/2). Passa de 1 -> GL_REPEAT ladrilha
+            glTexCoord2f(x / 2,                 (z + GROUND_CELL) / 2); glVertex3f(x,               0, z + GROUND_CELL);
+            glTexCoord2f((x + GROUND_CELL) / 2, (z + GROUND_CELL) / 2); glVertex3f(x + GROUND_CELL, 0, z + GROUND_CELL);
+            glTexCoord2f((x + GROUND_CELL) / 2, z / 2);                 glVertex3f(x + GROUND_CELL, 0, z);
+            glTexCoord2f(x / 2,                 z / 2);                 glVertex3f(x,               0, z);
         }
     }
     glEnd();
+
+    if (tex) { glBindTexture(GL_TEXTURE_2D, 0); glDisable(GL_TEXTURE_2D); }
 }
 
 // Cria os 16 pontos de controle
@@ -66,16 +73,36 @@ static void initHill(float height) {
 }
 
 static void drawHill() {
+    // Coordenadas de textura nos 4 cantos do morro, com a MESMA regra do chão (x/2, z/2).
+    // [linha = v (z)][coluna = u (x)][s,t]
+    GLfloat texPts[2][2][2] = {
+        { { HILL_MIN_X / 2, HILL_MAX_Z / 2 }, { HILL_MAX_X / 2, HILL_MAX_Z / 2 } },
+        { { HILL_MIN_X / 2, HILL_MIN_Z / 2 }, { HILL_MAX_X / 2, HILL_MIN_Z / 2 } },
+    };
+    GLuint tex = textures_get(TEX_GRASS);
+    if (tex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, tex);
+        //       alvo                     u1 u2 ustride uordem  v1 v2 vstride vordem
+        glMap2f(GL_MAP2_TEXTURE_COORD_2, 0, 1, 2,      2,      0, 1, 4,      2, &texPts[0][0][0]);
+        glEnable(GL_MAP2_TEXTURE_COORD_2);
+    }
+
     glMap2f(GL_MAP2_VERTEX_3, 0, 1, 3, 4, 0, 1, 12, 4, &hill[0][0][0]);
     glEnable(GL_MAP2_VERTEX_3);
-    glEnable(GL_AUTO_NORMAL); 
+    glEnable(GL_AUTO_NORMAL);
 
     glMapGrid2f(HILL_GRID, 0, 1, HILL_GRID, 0, 1);
-    glColor3f(0.2f, 0.6f, 0.2f);
+    glColor3f(1, 1, 1);                                    // era verde
     glEvalMesh2(GL_FILL, 0, HILL_GRID, 0, HILL_GRID);
 
     glDisable(GL_AUTO_NORMAL);
     glDisable(GL_MAP2_VERTEX_3);
+    if (tex) {
+        glDisable(GL_MAP2_TEXTURE_COORD_2);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glDisable(GL_TEXTURE_2D);
+    }
 }
 
 // Polinômios de Bernstein de grau 3
@@ -107,16 +134,20 @@ static void drawHole() {
     glPopMatrix();
 }
 
-// Pano da bandeira
 static void drawCloth() {
-    glColor3f(0.9f, 0.1f, 0.1f);
+    GLuint tex = textures_get(TEX_FLAG);
+    if (tex) { glEnable(GL_TEXTURE_2D); glBindTexture(GL_TEXTURE_2D, tex); }
+
+    glColor3f(1, 1, 1);               // era vermelho; o vermelho agora está na textura
     glNormal3f(0, 0, 1);
     glBegin(GL_QUADS);
-    glVertex3f(0, 0, 0);
-    glVertex3f(0, -CLOTH_HEIGHT, 0);
-    glVertex3f(CLOTH_WIDTH, -CLOTH_HEIGHT, 0);
-    glVertex3f(CLOTH_WIDTH, 0, 0);
+    glTexCoord2f(0, 1); glVertex3f(0, 0, 0);                         // canto superior esquerdo
+    glTexCoord2f(0, 0); glVertex3f(0, -CLOTH_HEIGHT, 0);
+    glTexCoord2f(1, 0); glVertex3f(CLOTH_WIDTH, -CLOTH_HEIGHT, 0);
+    glTexCoord2f(1, 1); glVertex3f(CLOTH_WIDTH, 0, 0);
     glEnd();
+
+    if (tex) { glBindTexture(GL_TEXTURE_2D, 0); glDisable(GL_TEXTURE_2D); }
 }
 
 // Bandeira 
