@@ -7,6 +7,7 @@
 #include "ball.h"
 #include "game.h"
 #include "common.h"
+#include "club.h"
 #include <GL/glut.h>
 #include <cmath>
 #include <cstdio>
@@ -45,6 +46,7 @@ static void fire() {
     Vec3 v = launchVelocity(power);
     printf("Tacada: forca %.2f -> %.1f m/s | mira %+.0f | elevacao %.1f\n",
            power, MIN_SPEED + power * (MAX_SPEED - MIN_SPEED), aimYaw, elevation);
+    club_release();
     ball_launch(v);
     game_addStroke();
     phase = PHASE_IDLE;

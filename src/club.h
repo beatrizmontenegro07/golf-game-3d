@@ -5,5 +5,6 @@
 
 void club_update(float dt);   // animação do swing
 void club_draw();
+void club_release();
 
 #endif
