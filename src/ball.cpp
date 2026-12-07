@@ -275,8 +275,24 @@ void ball_draw() {
         gluQuadricNormals(quadric, GLU_SMOOTH);  // uma normal por vértice: iluminação suave
     }
 
+    // Rolamento
+    static GLfloat spin[16] = { 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1 };   // giro acumulado
+    static Vec3 lastPos = pos;
+    float dx = pos.x - lastPos.x, dz = pos.z - lastPos.z;
+    float dist = sqrtf(dx * dx + dz * dz);
+    lastPos = pos;
+    if (dist > 0 && dist < 1.0f) {              
+        glPushMatrix();
+            glLoadIdentity();
+            glRotatef(dist / BALL_RADIUS / DEG2RAD, dz, 0, -dx);   // giro novo
+            glMultMatrixf(spin);                       
+            glGetFloatv(GL_MODELVIEW_MATRIX, spin);
+        glPopMatrix();
+    }
+
     glPushMatrix();
         glTranslatef(pos.x, pos.y, pos.z);
+        glMultMatrixf(spin);
 
         GLuint tex = textures_get(TEX_BALL);
         if (tex) {
