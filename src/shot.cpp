@@ -96,6 +96,14 @@ void shot_special(int key) {
     }
 }
 
+void shot_reset(){
+    aimYaw = 0.0f;
+    elevation = 0.0f;
+    phase = PHASE_IDLE;
+    power = 0.0f;
+    powerDir = 1.0f;
+}
+
 float shot_getAimYaw()    { return aimYaw; }
 float shot_getPower()     { return phase == PHASE_CHARGING ? power : 0.0f; }
 bool  shot_isCharging()   { return phase == PHASE_CHARGING; }

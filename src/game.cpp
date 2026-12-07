@@ -13,6 +13,7 @@
 #include "course.h"
 #include "course_layout.h"
 #include "flyover.h"
+#include "shot.h"
 #include <cstdio>
 
 static const float DONE_DELAY   = 3.0f;   // segundos mostrando o resultado
@@ -44,6 +45,7 @@ static void finishHole() {
 static void nextLevelOrFinish() {
     if (course_nextLevel()) {                 // a Beatriz carrega o próximo nível
         ball_init();
+        shot_reset(); //reseta as posicoes de elevacao e mira do taco
         strokes = 0;
         state   = STATE_AIMING;
         flyover_start(ball_getPos());         // apresenta o campo novo

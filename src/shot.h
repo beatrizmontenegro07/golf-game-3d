@@ -10,5 +10,6 @@ float shot_getAimYaw();           // graus, 0 = em direção ao buraco (-Z)
 float shot_getPower();            // 0 a 1 (para o HUD)
 bool  shot_isCharging();          // barra de força ativa (o taco faz o backswing)
 float shot_getElevation();        // graus, 0 = putt
+void shot_reset();
 
 #endif
