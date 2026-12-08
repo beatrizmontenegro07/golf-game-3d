@@ -248,7 +248,15 @@ static bool checkHole() {
 
     float speed = sqrtf(vel.x * vel.x + vel.z * vel.z);
     bool  low   = pos.y - BALL_RADIUS <= course_heightAt(pos.x, pos.z) + 0.05f;
-    if (!low || speed > HOLE_MAX_SPEED) return false;                  // voando ou rápida
+    if (!low || vel.y > 0) return false;                              // voando ou subindo
+
+    if (speed > HOLE_MAX_SPEED) {           // rápida: bate na borda e pula (pode cair na volta)
+        vel.x *= 0.5f;
+        vel.z *= 0.5f;
+        vel.y  = speed * 0.3f;
+        rolling = false;
+        return false;
+    }
 
     inHole  = true;
     moving  = false;
@@ -267,8 +275,24 @@ void ball_draw() {
         gluQuadricNormals(quadric, GLU_SMOOTH);  // uma normal por vértice: iluminação suave
     }
 
+    // Rolamento
+    static GLfloat spin[16] = { 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1 };   // giro acumulado
+    static Vec3 lastPos = pos;
+    float dx = pos.x - lastPos.x, dz = pos.z - lastPos.z;
+    float dist = sqrtf(dx * dx + dz * dz);
+    lastPos = pos;
+    if (dist > 0 && dist < 1.0f) {              
+        glPushMatrix();
+            glLoadIdentity();
+            glRotatef(dist / BALL_RADIUS / DEG2RAD, dz, 0, -dx);   // giro novo
+            glMultMatrixf(spin);                       
+            glGetFloatv(GL_MODELVIEW_MATRIX, spin);
+        glPopMatrix();
+    }
+
     glPushMatrix();
         glTranslatef(pos.x, pos.y, pos.z);
+        glMultMatrixf(spin);
 
         GLuint tex = textures_get(TEX_BALL);
         if (tex) {
